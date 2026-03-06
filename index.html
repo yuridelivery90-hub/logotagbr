@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LogoTagBR - Aprenda HTML</title>
+    <style>
+        :root { --primary: #1cb0f6; --success: #58cc02; --error: #ff4b4b; --dark: #333; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; overflow: hidden; }
+        .card { background: white; padding: 2rem; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 90%; max-width: 400px; text-align: center; position: relative; }
+        
+        /* Telas */
+        #start-screen, #game-screen, #end-screen { display: none; }
+        .active { display: block !important; }
+
+        .logo-main { font-size: 2.5rem; font-weight: 900; color: var(--primary); margin-bottom: 10px; }
+        .logo-main span { color: var(--success); }
+        .highscore-tag { font-size: 0.9rem; color: #888; margin-bottom: 20px; }
+
+        .top-bar { display: flex; align-items: center; gap: 15px; margin-bottom: 20px; }
+        .lives { color: var(--error); font-size: 1.2rem; font-weight: bold; min-width: 50px; }
+        .progress-container { flex-grow: 1; height: 12px; background-color: #e5e5e5; border-radius: 10px; overflow: hidden; }
+        #progress-bar { height: 100%; width: 0%; background-color: var(--success); transition: width 0.4s ease; }
+        
+        .question { font-size: 1.1rem; margin-bottom: 1.5rem; color: var(--dark); font-weight: bold; min-height: 50px; }
+        input[type="text"] { width: 100%; padding: 15px; border: 2px solid #e5e5e5; border-radius: 12px; font-size: 1.1rem; margin-bottom: 10px; box-sizing: border-box; text-align: center; outline: none; }
+        input[type="text"]:focus { border-color: var(--primary); }
+        
+        button { padding: 15px; border: 2px solid #e5e5e5; border-radius: 12px; background: white; cursor: pointer; font-size: 1rem; transition: all 0.2s; width: 100%; margin-bottom: 10px; font-weight: bold; color: var(--dark); }
+        button:hover:not(:disabled) { background-color: #f8f8f8; border-color: var(--primary); }
+        
+        #action-btn { background-color: var(--primary); color: white; border: none; margin-top: 10px; }
+        #action-btn:disabled { background-color: #ccc; }
+
+        .correct { background-color: #d7ffb8 !important; border-color: var(--success) !important; color: #3d8b02 !important; }
+        .wrong { background-color: #ffdfe0 !important; border-color: var(--error) !important; color: var(--error) !important; }
+        
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+        .shake { animation: shake 0.3s; }
+    </style>
+</head>
+<body>
+
+    <div class="card" id="main-card">
+        <div id="start-screen" class="active">
+            <div class="logo-main">&lt;Logo<span>Tag</span>BR&gt;</div>
+            <p>Aprenda HTML jogando!</p>
+            <p class="highscore-tag" id="menu-highscore">Recorde: 0</p>
+            <button id="action-btn" onclick="startGame()">COMEÇAR</button>
+        </div>
+
+        <div id="game-screen">
+            <div class="top-bar">
+                <div class="lives" id="lives-display">❤️ 3</div>
+                <div class="progress-container"><div id="progress-bar"></div></div>
+            </div>
+            <p class="question" id="question-text"></p>
+            <div id="content-container"></div>
+            <button id="action-btn-game" onclick="handleAction()" style="background-color: var(--primary); color: white; border: none; padding: 15px; border-radius: 12px; width: 100%; font-weight: bold; display: none;">VERIFICAR</button>
+        </div>
+
+        <div id="end-screen">
+            <h2 id="end-title"></h2>
+            <p id="end-msg"></p>
+            <p id="final-score" style="font-weight: bold; font-size: 1.2rem;"></p>
+            <button onclick="location.reload()" id="action-btn">VOLTAR AO MENU</button>
+        </div>
+    </div>
+
+    <script>
+        const soundCorrect = new Audio('https://assets.mixkit.co/active_storage/sfx/2000/2000-preview.mp3');
+        const soundWrong = new Audio('https://assets.mixkit.co/active_storage/sfx/2013/2013-preview.mp3');
+
+        const questions = [
+            { type: "choice", q: "Qual tag define o corpo principal do HTML?", options: ["<head>", "<body>", "<html>"], correct: 1 },
+            { type: "input", q: "Qual atributo define o link da imagem? <img ___='foto.jpg'>", correct: "src" },
+            { type: "choice", q: "Qual tag cria uma quebra de linha?", options: ["<break>", "<lb>", "<br>"], correct: 2 },
+            { type: "input", q: "Tag para o maior título (nível 1)?", correct: "<h1>" },
+            { type: "choice", q: "Qual tag é usada para criar um item de lista?", options: ["<list>", "<li>", "<item>"], correct: 1 },
+            { type: "input", q: "Qual tag define o rodapé de uma página?", correct: "<footer>" },
+            { type: "choice", q: "Para que serve a tag <section>?", options: ["Criar links", "Agrupar conteúdo", "Mudar cor"], correct: 1 },
+            { type: "input", q: "Atributo que define o tipo de um <input>?", correct: "type" },
+            { type: "choice", q: "Qual tag é usada para tabelas?", options: ["<tab>", "<table>", "<grid>"], correct: 1 },
+            { type: "input", q: "Tag para uma linha de tabela?", correct: "<tr>" },
+            { type: "choice", q: "Qual tag define um post ou artigo independente?", options: ["<aside>", "<article>", "<main>"], correct: 1 },
+            { type: "input", q: "Tag para texto em itálico (ênfase)?", correct: "<em>" },
+            { type: "choice", q: "Campo de texto de várias linhas?", options: ["<input>", "<textbox>", "<textarea>"], correct: 2 },
+            { type: "input", q: "Tag HTML5 para desenhos e gráficos?", correct: "<canvas>" }
+        ];
+
+        let currentIndex = 0;
+        let lives = 3;
+        let score = 0;
+        let isAnswered = false;
+
+        function startGame() {
+            document.getElementById('start-screen').classList.remove('active');
+            document.getElementById('game-screen').classList.add('active');
+            questions.sort(() => Math.random() - 0.5); // Embaralha
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            isAnswered = false;
+            if (currentIndex >= questions.length || lives <= 0) {
+                finishGame();
+                return;
+            }
+            
+            const q = questions[currentIndex];
+            document.getElementById('question-text').innerText = q.q;
+            const container = document.getElementById('content-container');
+            const btn = document.getElementById('action-btn-game');
+            container.innerHTML = "";
+            btn.innerText = "VERIFICAR";
+            btn.style.display = q.type === "choice" ? "none" : "block";
+
+            if (q.type === "choice") {
+                q.options.forEach((opt, i) => {
+                    const b = document.createElement('button');
+                    b.innerText = opt;
+                    b.onclick = () => { if(!isAnswered) validate(i === q.correct, b); };
+                    container.appendChild(b);
+                });
+            } else {
+                const input = document.createElement('input');
+                input.type = "text";
+                input.id = "user-input";
+                input.placeholder = "Escreva aqui...";
+                input.onkeypress = (e) => { if(e.key === 'Enter') handleAction(); };
+                container.appendChild(input);
+                input.focus();
+            }
+            updateUI();
+        }
+
+        function handleAction() {
+            if (isAnswered) { currentIndex++; loadQuestion(); return; }
+            const q = questions[currentIndex];
+            if (q.type === "input") {
+                const userVal = document.getElementById('user-input').value.trim().toLowerCase();
+                validate(userVal === q.correct.toLowerCase(), document.getElementById('user-input'));
+            }
+        }
+
+        function validate(isCorrect, el) {
+            isAnswered = true;
+            const btn = document.getElementById('action-btn-game');
+            if (isCorrect) {
+                el.classList.add('correct');
+                score++;
+                soundCorrect.play();
+            } else {
+                el.classList.add('wrong');
+                document.getElementById('main-card').classList.add('shake');
+                setTimeout(() => document.getElementById('main-card').classList.remove('shake'), 300);
+                lives--;
+                soundWrong.play();
+            }
+            btn.style.display = "block";
+            btn.innerText = "CONTINUAR";
+            updateUI();
+            if (lives <= 0) setTimeout(finishGame, 600);
+        }
+
+        function updateUI() {
+            document.getElementById('progress-bar').style.width = (currentIndex / questions.length) * 100 + "%";
+            document.getElementById('lives-display').innerText = "❤️ " + lives;
+        }
+
+        function finishGame() {
+            const high = localStorage.getItem('logotag_high') || 0;
+            if (score > high) localStorage.setItem('logotag_high', score);
+            
+            document.getElementById('game-screen').classList.remove('active');
+            document.getElementById('end-screen').classList.add('active');
+            
+            const title = document.getElementById('end-title');
+            const msg = document.getElementById('end-msg');
+            
+            if (lives > 0) {
+                title.innerText = "🏆 Mestre do HTML!";
+                msg.innerText = "Incrível! Completaste o LogoTagBR.";
+            } else {
+                title.innerText = "💔 Quase lá!";
+                msg.innerText = "As tuas vidas acabaram, mas o conhecimento fica!";
+            }
+            document.getElementById('final-score').innerText = `Pontos: ${score}`;
+        }
+
+        document.getElementById('menu-highscore').innerText = "Recorde: " + (localStorage.getItem('logotag_high') || 0);
+    </script>
+</body>
+</html>
